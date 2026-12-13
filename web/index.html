@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>BW Detector — браузерный детектор бинауральных биений</title>
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  <main class="app">
+    <header class="hero panel">
+      <div>
+        <h1>BW Detector</h1>
+        <p class="subtitle">Локальный детектор бинауральных биений и амплитудной модуляции. Аудио не покидает браузер.</p>
+      </div>
+      <div class="hero-side">
+        <div class="formula" aria-label="формулы демодуляции">
+          <span>BB + AM = L·R</span>
+          <span>AM = (L² + R²)/2</span>
+        </div>
+        <div class="hero-actions">
+          <button id="scienceButton" type="button" class="secondary">О методе и науке</button>
+          <a href="https://boosty.to/e-kolkhoz" target="_blank" rel="noopener noreferrer">Boosty автора</a>
+        </div>
+      </div>
+    </header>
+
+    <section id="fileDrop" class="panel source-panel" aria-label="Источник аудио">
+      <div class="source-main">
+        <label class="file-picker">
+          <input id="audioFile" type="file" accept="audio/*" />
+          <span>Выбрать аудиофайл</span>
+        </label>
+        <span class="drop-hint">или перетащите mp3 / wav / ogg / flac / m4a сюда</span>
+      </div>
+      <div class="preset-row" aria-label="Синтетические пресеты">
+        <button type="button" data-preset="bb40">Чистый BB 40 Гц</button>
+        <button type="button" data-preset="am40">Чистый AM 40 Гц</button>
+        <button type="button" data-preset="mixed_bb40_am6">BB 40 + AM 6 Гц</button>
+        <button type="button" data-preset="sweep_bb5_4">BB 5→4 Гц + волны</button>
+      </div>
+      <div class="source-status">
+        <button id="playButton" type="button" disabled>Слушать</button>
+        <div>
+          <div id="sourceName" class="source-name">Источник не выбран</div>
+          <div id="sourceMeta" class="source-meta">Выберите файл или пресет — анализ запустится автоматически</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel controls" aria-label="Параметры анализа">
+      <h2>Параметры анализа</h2>
+      <div class="grid-controls">
+        <label>Нижняя граница BPF, Гц
+          <input id="lowcut" type="number" min="1" step="1" value="200" />
+        </label>
+        <label>Верхняя граница BPF, Гц
+          <input id="highcut" type="number" min="2" step="1" value="600" />
+        </label>
+        <label>Минимум на графике, Гц
+          <input id="minFreq" type="number" min="0" step="0.1" value="0.5" />
+        </label>
+        <label>Максимум на графике, Гц
+          <input id="maxFreq" type="number" min="1" step="1" value="50" />
+        </label>
+        <label>Размер FFT
+          <select id="fftSize">
+            <option value="auto" selected>авто, как в блокноте</option>
+            <option value="4096">4096</option>
+            <option value="8192">8192</option>
+            <option value="16384">16384</option>
+            <option value="32768">32768</option>
+            <option value="65536">65536</option>
+            <option value="131072">131072</option>
+            <option value="262144">262144</option>
+            <option value="524288">524288</option>
+          </select>
+        </label>
+        <label>Режим
+          <select id="speedMode">
+            <option value="fast" selected>быстрый (~4 кГц)</option>
+            <option value="original">точный (исходная f_s)</option>
+          </select>
+        </label>
+        <label class="checkbox-label">
+          <input id="computePhase" type="checkbox" />
+          <span>+ Фазовый чистый BB (Гильберт)</span>
+        </label>
+      </div>
+      <div class="actions">
+        <button id="analyzeButton" type="button" disabled>Анализировать</button>
+        <button id="cancelButton" type="button" disabled>Отменить</button>
+        <button id="saveButton" type="button" disabled>Сохранить PNG</button>
+      </div>
+      <div class="progress-wrap" aria-live="polite">
+        <progress id="progress" value="0" max="1"></progress>
+        <span id="status">Готово</span>
+      </div>
+    </section>
+
+    <section id="summary" class="panel summary" hidden></section>
+
+    <section class="panel display-panel" aria-label="Настройки отображения">
+      <div class="display-controls">
+        <label>Карта
+          <select id="heatmapScaleSelect">
+            <option value="db" selected>дБ (лог.)</option>
+            <option value="linear">линейная</option>
+          </select>
+        </label>
+        <label>Спектр
+          <select id="spectrumScaleSelect">
+            <option value="linear" selected>линейная</option>
+            <option value="db">дБ (лог.)</option>
+          </select>
+        </label>
+        <label>Нормировка
+          <select id="normSelect">
+            <option value="shared" selected>общая BB и AM</option>
+            <option value="independent">независимая</option>
+          </select>
+        </label>
+      </div>
+      <div id="inspector" class="inspector">Наведите курсор на тепловую карту или спектр</div>
+    </section>
+
+    <section id="plotsGrid" class="plots" aria-label="Результаты">
+      <div class="plot-card"><canvas id="bbHeatmap" class="plot heatmap"></canvas></div>
+      <div class="plot-card"><canvas id="amHeatmap" class="plot heatmap"></canvas></div>
+      <div class="plot-card phase-card" hidden><canvas id="phaseHeatmap" class="plot heatmap"></canvas></div>
+      <div class="plot-card"><canvas id="bbSpectrum" class="plot spectrum"></canvas></div>
+      <div class="plot-card"><canvas id="amSpectrum" class="plot spectrum"></canvas></div>
+      <div class="plot-card phase-card" hidden><canvas id="phaseSpectrum" class="plot spectrum"></canvas></div>
+    </section>
+
+    <footer class="footer">
+      <a href="https://boosty.to/e-kolkhoz/posts/5557f221-296b-405c-a151-3e2e8d9d2e16" target="_blank" rel="noopener noreferrer">Гигапост про бинауральные биения</a>
+      <a href="https://boosty.to/e-kolkhoz/posts/23ce766e-9d7d-4e67-be39-00366b7f110f" target="_blank" rel="noopener noreferrer">Мини-лекция про эффективность</a>
+      <a href="https://boosty.to/e-kolkhoz" target="_blank" rel="noopener noreferrer">Поддержать автора на Boosty</a>
+    </footer>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
